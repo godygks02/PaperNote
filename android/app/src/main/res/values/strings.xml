@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">PaperNote</string>
+    <string name="title_activity_main">PaperNote</string>
+    <string name="package_name">com.papernote.app</string>
+    <string name="custom_url_scheme">com.papernote.app</string>
+</resources>
