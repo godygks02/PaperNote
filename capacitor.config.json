@@ -1,5 +1,5 @@
 {
-  "appId": "com.papernote.app",
+  "appId": "com.papernote.reader",
   "appName": "PaperNote",
   "webDir": "dist",
   "android": { "allowMixedContent": false }

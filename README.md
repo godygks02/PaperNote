@@ -21,24 +21,24 @@ Windows 노트북(S펜·터치)과 Android 태블릿에서 같은 코드로 동�
 
 | 플랫폼 | 파일 | 설명 |
 |---|---|---|
-| 🪟 **Windows** (10/11, x64) | [**PaperNote-Setup-1.0.1.exe**](https://github.com/godygks02/PaperNote/releases/download/v1.0.1/PaperNote-Setup-1.0.1.exe) | 설치형 데스크톱 앱 (Electron) |
-| 🤖 **Android** (7.0 이상, 태블릿 권장) | [**PaperNote-1.0.1.apk**](https://github.com/godygks02/PaperNote/releases/download/v1.0.1/PaperNote-1.0.1.apk) | APK 직접 설치 (Capacitor) |
+| 🪟 **Windows** (10/11, x64) | [**PaperNote-Setup-1.0.2.exe**](https://github.com/godygks02/PaperNote/releases/download/v1.0.2/PaperNote-Setup-1.0.2.exe) | 설치형 데스크톱 앱 (Electron) |
+| 🤖 **Android** (7.0 이상, 태블릿 권장) | [**PaperNote-1.0.2.apk**](https://github.com/godygks02/PaperNote/releases/download/v1.0.2/PaperNote-1.0.2.apk) | APK 직접 설치 (Capacitor) |
 
 모든 버전은 [Releases](https://github.com/godygks02/PaperNote/releases) 페이지에서 받을 수 있어요.
 
 ### 설치 안내
 
 **Windows**
-1. `PaperNote-Setup-1.0.1.exe`를 실행해요.
+1. `PaperNote-Setup-1.0.2.exe`를 실행해요.
 2. 코드 서명이 없어서 **"Windows의 PC 보호"(SmartScreen)** 경고가 뜰 수 있어요. **추가 정보 → 실행**을 누르면 설치돼요.
 3. 설치 경로를 고르고 완료하면 바탕화면에 바로가기가 생겨요.
 4. 데이터는 `%APPDATA%\paper-note`에 저장되고, 앱을 업데이트해도 그대로 유지돼요.
 
 **Android**
-1. 태블릿에서 `PaperNote-1.0.1.apk`를 내려받아 열어요.
+1. 태블릿에서 `PaperNote-1.0.2.apk`를 내려받아 열어요.
 2. "출처를 알 수 없는 앱 설치" 허용을 요청하면 허용해요.
 3. Play 스토어 앱이 아니라서 Play 프로텍트 경고가 뜰 수 있어요. **무시하고 설치**를 누르면 돼요.
-4. **v1.0.0에서 올릴 때**: 서명 키가 바뀌어서 덮어 설치되지 않아요. 기존 앱을 삭제하고 설치해야 하고, 삭제하면 앱 안의 논문·필기·단어장도 지워져요.
+4. **v1.0.1 이하에서 올릴 때**: 앱 ID가 바뀌어서 이전 앱과 **별도의 앱**으로 설치돼요. 이전 앱의 논문·필기·단어장은 옮겨지지 않으니, 필요한 내용을 확인한 뒤 이전 앱을 삭제하세요.
 
 > 모든 데이터(PDF, 필기, 단어장)는 **기기 안(IndexedDB)** 에만 저장돼요. 서버로 업로드하지 않고, 기기끼리 동기화는 아직 지원하지 않아요.
 
@@ -152,6 +152,10 @@ android/                  # Capacitor Android 프로젝트
 ---
 
 ## 📝 변경 내역
+
+### v1.0.2
+- Android: 이전 버전이 설치됐던 기기에서 v1.0.1 APK가 설치되지 않던 문제 수정 (앱 ID를 `com.papernote.reader`로 변경)
+- Android: 앱 아이콘을 Windows 버전과 같게 변경
 
 ### v1.0.1
 - Zotero에서 PDF를 가져올 때 400 오류가 나던 문제 수정 (Zotero가 파일 요청에서 URL에 넣은 API Key를 더 이상 받지 않아 헤더로 전송)
