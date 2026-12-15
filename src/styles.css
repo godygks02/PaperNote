@@ -149,6 +149,7 @@ a { color: var(--accent); }
 }
 .paper { position: absolute; background: #fff; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.15); }
 .paper canvas { display: block; }
+.paper canvas.detail { position: absolute; left: 0; top: 0; display: none; transform-origin: 0 0; }
 .layer { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 .hl-layer { mix-blend-mode: multiply; }
 .live { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }

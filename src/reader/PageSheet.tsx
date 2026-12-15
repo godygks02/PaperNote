@@ -14,6 +14,15 @@ export interface SheetApi extends StickyApi {
   noteGestureEnd(page: number): void;
 }
 
+/** Visible part of the document, in world units (PDF points). */
+export interface Region { x0: number; y0: number; x1: number; y1: number }
+
+/** Pixel budget of one canvas; a whole page at high zoom would need 100M+ pixels. */
+const MAX_PX = 14e6;
+const maxPageScale = (w: number, h: number) => Math.sqrt(MAX_PX / (w * h));
+/** True when the whole-page canvas can't reach screen resolution, so the visible part needs its own canvas. */
+export const needsDetail = (w: number, h: number, scale: number) => scale * (window.devicePixelRatio || 1) > maxPageScale(w, h);
+
 interface Props {
   pdf: PDFDocumentProxy;
   page: number;
@@ -24,6 +33,8 @@ interface Props {
   visible: boolean;
   renderScale: number;
   scale: number;
+  /** set only when needsDetail() */
+  region: Region | null;
   selRects: Rect[] | null;
   activeHl: string | null;
   focusNote: string | null;
@@ -67,8 +78,7 @@ export const PageSheet = memo(function PageSheet(p: Props) {
       return;
     }
     const dpr = window.devicePixelRatio || 1;
-    const maxPx = 14e6;
-    const k = Math.min(p.renderScale * dpr, Math.sqrt(maxPx / (w * h)));
+    const k = Math.min(p.renderScale * dpr, maxPageScale(w, h));
     if (Math.abs(renderedAt.current - k) < 0.01) return;
     let cancelled = false;
     (async () => {
@@ -91,6 +101,55 @@ export const PageSheet = memo(function PageSheet(p: Props) {
     return () => { cancelled = true; };
   }, [p.visible, p.renderScale, p.pdf, p.page, w, h]);
 
+  // Past the whole-page limit, draw just the visible part (plus a margin for panning) at full screen resolution on top.
+  const detailRef = useRef<HTMLCanvasElement>(null);
+  const detailAt = useRef<(Region & { k: number }) | null>(null);
+  useEffect(() => {
+    const canvas = detailRef.current!;
+    const clear = () => {
+      if (detailAt.current) { canvas.width = 0; canvas.height = 0; canvas.style.display = 'none'; detailAt.current = null; }
+    };
+    const rg = p.region;
+    if (!p.visible || !rg) return clear();
+    const clip = (m: number): Region => {
+      const mx = (rg.x1 - rg.x0) * m, my = (rg.y1 - rg.y0) * m;
+      return {
+        x0: Math.max(0, rg.x0 - mx), y0: Math.max(0, rg.y0 - p.originY - my),
+        x1: Math.min(w, rg.x1 + mx), y1: Math.min(h, rg.y1 - p.originY + my),
+      };
+    };
+    const need = clip(0);
+    if (need.x1 <= need.x0 || need.y1 <= need.y0) return clear();
+    const area = (r: Region) => (r.x1 - r.x0) * (r.y1 - r.y0);
+    const want = p.scale * (window.devicePixelRatio || 1);
+    const r = [0.25, 0.1].map(clip).find((c) => area(c) * want * want <= MAX_PX) ?? need;
+    const k = Math.min(want, Math.sqrt(MAX_PX / area(r)));
+    const d = detailAt.current;
+    if (d && Math.abs(d.k - k) < 0.01 && d.x0 <= need.x0 && d.y0 <= need.y0 && d.x1 >= need.x1 && d.y1 >= need.y1) return;
+
+    let cancelled = false;
+    let task: RenderTask | null = null;
+    (async () => {
+      const page = await p.pdf.getPage(p.page);
+      if (cancelled) return;
+      const px = Math.floor(r.x0 * k), py = Math.floor(r.y0 * k);
+      const off = document.createElement('canvas');
+      off.width = Math.ceil(r.x1 * k) - px;
+      off.height = Math.ceil(r.y1 * k) - py;
+      task = page.render({ canvasContext: off.getContext('2d')!, viewport: page.getViewport({ scale: k, offsetX: -px, offsetY: -py }) });
+      try { await task.promise; } catch { return; }
+      if (cancelled) return;
+      canvas.width = off.width;
+      canvas.height = off.height;
+      // sized by transform, not CSS width: layout would snap the box to whole CSS pixels and shift it once zoomed
+      canvas.style.transform = `scale(${1 / k}) translate(${px}px, ${py}px)`;
+      canvas.style.display = 'block';
+      canvas.getContext('2d')!.drawImage(off, 0, 0);
+      detailAt.current = { ...r, k };
+    })();
+    return () => { cancelled = true; task?.cancel(); };
+  }, [p.visible, p.region, p.scale, p.originY, p.pdf, p.page, w, h]);
+
   const hs = 26 / p.scale; // handle size stays ~26px on screen
 
   return (
@@ -99,6 +158,7 @@ export const PageSheet = memo(function PageSheet(p: Props) {
       <div className="page-group">
         <div className="paper" style={{ left: ext.l, top: ext.t, width: w, height: h }}>
           <canvas ref={canvasRef} style={{ width: w, height: h }} />
+          <canvas ref={detailRef} className="detail" width={0} height={0} />
         </div>
         <svg className="layer hl-layer" viewBox={`${-ext.l} ${-ext.t} ${W} ${H}`} width={W} height={H}>
           {p.anno.highlights.map((hl) => <HlView key={hl.id} h={hl} active={hl.id === p.activeHl} />)}

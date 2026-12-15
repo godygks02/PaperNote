@@ -3,7 +3,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { db } from '../db';
 import { buildTextModel, caretAt, contextFor, isOnText, openPdf, rectsForRange, snapWords, textForRange, type TextModel } from '../pdf';
 import { emptyPage, uid, type Shape, type ShapeKind, type AnnoDoc, type Extents, type HlStyle, type PageAnno, type Paper, type Rect, type Settings, type TextNote } from '../types';
-import { PageSheet, strokePath, type SheetApi } from './PageSheet';
+import { needsDetail, PageSheet, strokePath, type Region, type SheetApi } from './PageSheet';
 import { spenButtonHeld } from './ink';
 import { HL_COLORS, LookupPanel } from './LookupPanel';
 import { eraseArea, strokeHits } from './erase';
@@ -101,6 +101,7 @@ export function Reader({ paper, settings, initialPage, onBack, onSettings }: {
   const [popup, setPopup] = useState<PopupInfo | null>(null);
   const [focusNote, setFocusNote] = useState<string | null>(null);
   const [scale, setScale] = useState(1);
+  const [region, setRegion] = useState<Region | null>(null);
   const [visible, setVisible] = useState<Set<number>>(new Set());
   const [curPage, setCurPage] = useState(1);
   const [error, setError] = useState('');
@@ -216,13 +217,22 @@ export function Reader({ paper, settings, initialPage, onBack, onSettings }: {
     setCurPage(cp);
   }, []);
 
+  // once the view comes to rest: lets pages re-render at the new zoom / position
+  const settleView = useCallback(() => {
+    const el = vpRef.current;
+    if (!el) return;
+    const { s, tx, ty } = view.current;
+    setScale(s);
+    setRegion({ x0: -tx / s, y0: -ty / s, x1: (el.clientWidth - tx) / s, y1: (el.clientHeight - ty) / s });
+  }, []);
+
   const applyView = useCallback((v: View) => {
     view.current = v;
     if (contentRef.current) contentRef.current.style.transform = `translate(${v.tx}px, ${v.ty}px) scale(${v.s})`;
     if (!rafPending.current) { rafPending.current = true; requestAnimationFrame(updateVisible); }
     clearTimeout(scaleTimer.current);
-    scaleTimer.current = window.setTimeout(() => setScale(v.s), 180);
-  }, [updateVisible]);
+    scaleTimer.current = window.setTimeout(settleView, 180);
+  }, [updateVisible, settleView]);
 
   const zoomAt = (factor: number, cx: number, cy: number) => {
     const v = view.current;
@@ -267,10 +277,14 @@ export function Reader({ paper, settings, initialPage, onBack, onSettings }: {
   useEffect(() => {
     const el = vpRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => updateVisible());
+    const ro = new ResizeObserver(() => {
+      updateVisible();
+      clearTimeout(scaleTimer.current);
+      scaleTimer.current = window.setTimeout(settleView, 180);
+    });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [updateVisible]);
+  }, [updateVisible, settleView]);
 
   /* ---------------- text models ---------------- */
   useEffect(() => {
@@ -1008,6 +1022,7 @@ export function Reader({ paper, settings, initialPage, onBack, onSettings }: {
               visible={visible.has(L.page)}
               renderScale={Math.pow(2, Math.ceil(Math.log2(scale) * 2) / 2)}
               scale={scale}
+              region={visible.has(L.page) && needsDetail(L.w, L.h, scale) ? region : null}
               selRects={sel?.page === L.page ? sel.rects : popup && !popup.hlId && popup.page === L.page ? popup.rects : null}
               activeHl={popup?.page === L.page ? popup.hlId : null}
               focusNote={focusNote}
