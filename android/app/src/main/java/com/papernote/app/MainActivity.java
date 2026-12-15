@@ -87,8 +87,10 @@ public class MainActivity extends BridgeActivity {
             coords[i] = new MotionEvent.PointerCoords();
         }
         int hs = ev.getHistorySize();
-        for (int i = 0; i < n; i++) ev.getHistoricalPointerCoords(i, 0, coords[i]);
-        if (hs == 0) for (int i = 0; i < n; i++) ev.getPointerCoords(i, coords[i]);
+        for (int i = 0; i < n; i++) {
+            if (hs > 0) ev.getHistoricalPointerCoords(i, 0, coords[i]);
+            else ev.getPointerCoords(i, coords[i]); // no history (e.g. every down): asking for it throws
+        }
         MotionEvent out = MotionEvent.obtain(ev.getDownTime(), hs > 0 ? ev.getHistoricalEventTime(0) : ev.getEventTime(),
                 action, n, props, coords, ev.getMetaState(), 0, ev.getXPrecision(), ev.getYPrecision(),
                 ev.getDeviceId(), ev.getEdgeFlags(), ev.getSource(), ev.getFlags());
