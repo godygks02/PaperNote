@@ -21,21 +21,21 @@ Windows 노트북(S펜·터치)과 Android 태블릿에서 같은 코드로 동�
 
 | 플랫폼 | 파일 | 설명 |
 |---|---|---|
-| 🪟 **Windows** (10/11, x64) | [**PaperNote-Setup-1.0.4.exe**](https://github.com/godygks02/PaperNote/releases/download/v1.0.4/PaperNote-Setup-1.0.4.exe) | 설치형 데스크톱 앱 (Electron) |
-| 🤖 **Android** (7.0 이상, 태블릿 권장) | [**PaperNote-1.0.4.apk**](https://github.com/godygks02/PaperNote/releases/download/v1.0.4/PaperNote-1.0.4.apk) | APK 직접 설치 (Capacitor) |
+| 🪟 **Windows** (10/11, x64) | [**PaperNote-Setup-1.0.5.exe**](https://github.com/godygks02/PaperNote/releases/download/v1.0.5/PaperNote-Setup-1.0.5.exe) | 설치형 데스크톱 앱 (Electron) |
+| 🤖 **Android** (7.0 이상, 태블릿 권장) | [**PaperNote-1.0.5.apk**](https://github.com/godygks02/PaperNote/releases/download/v1.0.5/PaperNote-1.0.5.apk) | APK 직접 설치 (Capacitor) |
 
 모든 버전은 [Releases](https://github.com/godygks02/PaperNote/releases) 페이지에서 받을 수 있어요.
 
 ### 설치 안내
 
 **Windows**
-1. `PaperNote-Setup-1.0.4.exe`를 실행해요.
+1. `PaperNote-Setup-1.0.5.exe`를 실행해요.
 2. 코드 서명이 없어서 **"Windows의 PC 보호"(SmartScreen)** 경고가 뜰 수 있어요. **추가 정보 → 실행**을 누르면 설치돼요.
 3. 설치 경로를 고르고 완료하면 바탕화면에 바로가기가 생겨요.
 4. 데이터는 `%APPDATA%\paper-note`에 저장되고, 앱을 업데이트해도 그대로 유지돼요.
 
 **Android**
-1. 태블릿에서 `PaperNote-1.0.4.apk`를 내려받아 열어요.
+1. 태블릿에서 `PaperNote-1.0.5.apk`를 내려받아 열어요.
 2. "출처를 알 수 없는 앱 설치" 허용을 요청하면 허용해요.
 3. Play 스토어 앱이 아니라서 Play 프로텍트 경고가 뜰 수 있어요. **무시하고 설치**를 누르면 돼요.
 4. **v1.0.1 이하에서 올릴 때**: 앱 ID가 바뀌어서 이전 앱과 **별도의 앱**으로 설치돼요. 이전 앱의 논문·필기·단어장은 옮겨지지 않으니, 필요한 내용을 확인한 뒤 이전 앱을 삭제하세요.
@@ -49,7 +49,8 @@ Windows 노트북(S펜·터치)과 Android 태블릿에서 같은 코드로 동�
 ### 📄 PDF 읽기와 색칠
 - **텍스트 줄에 맞춘 형광펜**: 글자를 드래그하면 줄 모양에 맞춰 바로 색칠돼요. (⚡ 버튼으로 켜고 끌 수 있어요)
 - 색칠한 부분을 탭하면 **색·스타일 변경 또는 삭제**를 할 수 있어요.
-- **PDF 다크 모드** (🌙 또는 `D`): 페이지만 어둡게 반전하고 형광펜 색은 유지해요. 검은 펜 필기는 흰색으로 보여요.
+- **PDF 다크 모드** (🌙 또는 `D`): 페이지를 어둡게 반전하고 배경과 상단바도 함께 어두워져요. 형광펜 색은 유지하고, 검은 펜 필기는 흰색으로 보여요.
+- **상단바·도구함 접기**: 화살표로 접어 넣고 화면을 넓게 쓸 수 있어요. 접은 상태는 다음에 열 때도 유지돼요.
 - 마지막으로 읽은 쪽을 기억해서 다음에 그 쪽부터 열어요.
 
 ### ✍️ 무한 캔버스 필기
@@ -95,7 +96,7 @@ Windows 노트북(S펜·터치)과 Android 태블릿에서 같은 코드로 동�
 | 🗒 쪽지 | `N` | 포스트잇 추가. 드래그로 이동, 모서리로 크기 조절 |
 | ⬠ 도형 | `S` | 드래그로 그리기 (`Shift`: 정사각형·정원·45°), `Delete`로 삭제 |
 | T 텍스트 | `T` | 탭한 위치에 메모 추가 |
-| 🌙 다크 모드 | `D` | PDF 페이지 반전 |
+| 🌙 다크 모드 | `D` | PDF 페이지 반전, 배경·상단바 어둡게 |
 
 ---
 
@@ -153,7 +154,11 @@ android/                  # Capacitor Android 프로젝트
 
 ## 📝 변경 내역
 
-### v1.0.4
+### v1.0.5
+- 상단바와 도구함을 화살표로 접고 펼 수 있는 기능 추가
+- 다크 모드에서 시스템 설정과 상관없이 배경과 상단바도 어둡게 바뀌도록 수정
+- Android 15 이상: 시스템 상태 표시줄이 앱 상단바를 가리던 문제 수정
+- Android: 앱 아이콘을 Windows 아이콘에서 자동으로 만들도록 변경
 - PDF를 크게 확대하면 글자와 그림이 흐려지던 문제 수정 (화면에 보이는 부분을 실제 화면 해상도로 다시 그림)
 
 ### v1.0.3

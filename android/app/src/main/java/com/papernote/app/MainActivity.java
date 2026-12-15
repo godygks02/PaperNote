@@ -1,11 +1,20 @@
 package com.papernote.app;
 
+import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.MotionEvent;
+import android.view.ViewGroup;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.getcapacitor.BridgeActivity;
 
@@ -28,6 +37,18 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        WebView page = getBridge().getWebView();
+        page.addJavascriptInterface(new SystemBars(), "PaperNoteNative");
+        // Android 15+ draws apps under the system bars, where they cover our buttons and swallow taps.
+        if (Build.VERSION.SDK_INT >= 35) {
+            ViewCompat.setOnApplyWindowInsetsListener(page, (v, insets) -> {
+                Insets b = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime());
+                ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
+                lp.setMargins(b.left, b.top, b.right, b.bottom);
+                v.setLayoutParams(lp);
+                return WindowInsetsCompat.CONSUMED;
+            });
+        }
         // Back: the web app goes to the library from any other screen; on the library we ask before exiting.
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -39,6 +60,23 @@ public class MainActivity extends BridgeActivity {
                 });
             }
         });
+    }
+
+    /** Lets the page color the strips behind the status and navigation bars to match its theme. */
+    private class SystemBars {
+        @JavascriptInterface
+        @SuppressWarnings("deprecation") // bar colors: ignored on Android 15+, where the window background shows through
+        public void setBars(String color, boolean dark) {
+            int c = Color.parseColor(color);
+            runOnUiThread(() -> {
+                getWindow().getDecorView().setBackgroundColor(c);
+                getWindow().setStatusBarColor(c);
+                if (Build.VERSION.SDK_INT >= 26) getWindow().setNavigationBarColor(c); // older: buttons are always white
+                WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+                bars.setAppearanceLightStatusBars(!dark);
+                bars.setAppearanceLightNavigationBars(!dark);
+            });
+        }
     }
 
     private void confirmExit() {

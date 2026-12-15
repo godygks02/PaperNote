@@ -48,6 +48,21 @@ export function App() {
     db.getPaper(route.paperId).then((p) => (p ? setPaper(p) : (toast('논문을 찾을 수 없어요', 'error'), setRoute({ name: 'library' }))));
   }, [route]);
 
+  // Android: the strips behind the status / navigation bar are drawn by the native side (MainActivity), so tell it our colors.
+  useEffect(() => {
+    const native = (window as unknown as { PaperNoteNative?: { setBars(color: string, dark: boolean): void } }).PaperNoteNative;
+    if (!native) return;
+    const mq = matchMedia('(prefers-color-scheme: dark)');
+    const sync = () => {
+      const reader = document.querySelector('.reader');
+      const color = getComputedStyle(reader ?? document.documentElement).getPropertyValue(reader ? (settings?.hideTopbar ? '--canvas' : '--surface') : '--bg');
+      native.setBars(color.trim(), mq.matches || (!!reader && !!settings?.pdfDark));
+    };
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, [route, settings, paper]);
+
   const saveSettings = (s: Settings) => { setSettings(s); db.putSettings(s); };
 
   if (!settings) return null;

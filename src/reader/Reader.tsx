@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { db } from '../db';
 import { buildTextModel, caretAt, contextFor, isOnText, openPdf, rectsForRange, snapWords, textForRange, type TextModel } from '../pdf';
@@ -60,6 +60,11 @@ function fitExt(ext: Extents, w: number, h: number, b: { x0: number; y0: number;
     t: Math.max(ext.t, b.y0 < -ext.t ? -b.y0 + pad : 0),
     b: Math.max(ext.b, b.y1 > h + ext.b ? b.y1 - h + pad : 0),
   };
+}
+
+function Chevron({ dir }: { dir: 'up' | 'down' | 'left' | 'right' }) {
+  const d = { up: 'M3 10l5-5 5 5', down: 'M3 6l5 5 5-5', left: 'M10 3L5 8l5 5', right: 'M6 3l5 5-5 5' }[dir];
+  return <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
 }
 
 export function Reader({ paper, settings, initialPage, onBack, onSettings }: {
@@ -251,6 +256,27 @@ export function Reader({ paper, settings, initialPage, onBack, onSettings }: {
     const cyWorld = (el.clientHeight / 2 - v.ty) / v.s;
     applyView({ s, tx: (el.clientWidth - maxW * s) / 2, ty: el.clientHeight / 2 - cyWorld * s });
   };
+  // Fold / unfold a bar. The page keeps its place on screen; if it was fitted to the width, it is fitted to the new width.
+  const foldFrom = useRef<DOMRect | null>(null);
+  const toggleBar = (key: 'hideTopbar' | 'hideRail') => {
+    foldFrom.current = vpRef.current!.getBoundingClientRect();
+    setPicker(false);
+    setSizePicker(false);
+    onSettings({ ...settings, [key]: !settings[key] });
+  };
+  useLayoutEffect(() => {
+    const from = foldFrom.current, el = vpRef.current;
+    foldFrom.current = null;
+    if (!from || !el) return;
+    const to = el.getBoundingClientRect();
+    const v = view.current;
+    const fitted = Math.abs(v.s * maxW - (from.width - 24)) < 2 && Math.abs(v.tx - 12) < 2;
+    if (fitted && to.width !== from.width) {
+      const s = (to.width - 24) / maxW;
+      applyView({ s, tx: 12, ty: (v.ty / v.s) * s });
+    } else applyView({ ...v, tx: v.tx + from.left - to.left, ty: v.ty + from.top - to.top });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.hideTopbar, settings.hideRail]);
   const goToPage = (n: number) => {
     const el = vpRef.current!;
     const p = st.current.layout[n - 1];
@@ -887,7 +913,10 @@ export function Reader({ paper, settings, initialPage, onBack, onSettings }: {
   const setPickTarget = (c: string) => (tool === 'select' ? setHlColor(c) : pickPen(c));
 
   return (
-    <div className="reader">
+    <div className={'reader' + (settings.pdfDark ? ' dark' : '')}>
+      {settings.hideTopbar ? (
+        <button className="fold bar-tab top no-gesture" title="상단바 펼치기" aria-label="상단바 펼치기" onClick={() => toggleBar('hideTopbar')}><Chevron dir="down" /></button>
+      ) : (
       <header className="topbar no-gesture">
         <button className="ghost" onClick={onBack}>‹ 목록</button>
         <div className="title" title={paper.title}>{paper.title}</div>
@@ -908,9 +937,15 @@ export function Reader({ paper, settings, initialPage, onBack, onSettings }: {
           title={settings.pdfDark ? 'PDF 다크 모드 끄기 (D)' : 'PDF 다크 모드 켜기 (D)'}
           onClick={() => onSettings({ ...settings, pdfDark: !settings.pdfDark })}
         >{settings.pdfDark ? '☀' : '🌙'}</button>
+        <button className="ghost fold" title="상단바 접기" aria-label="상단바 접기" onClick={() => toggleBar('hideTopbar')}><Chevron dir="up" /></button>
       </header>
+      )}
 
+      {settings.hideRail ? (
+        <button className="fold bar-tab rail no-gesture" title="도구함 펼치기" aria-label="도구함 펼치기" onClick={() => toggleBar('hideRail')}><Chevron dir="right" /></button>
+      ) : (
       <div className="toolrail no-gesture">
+        <button className="fold" title="도구함 접기" aria-label="도구함 접기" onClick={() => toggleBar('hideRail')}><Chevron dir="left" /></button>
         {tools.map(([k, icon, name, label]) => (
           <button key={k} className={'tool labeled' + (tool === k ? ' on' : '')} title={label} onClick={() => { setTool(k); setSel(null); setPicker(false); if (k !== 'select') setPopup(null); }}>
             <span>{icon}</span>
@@ -1004,6 +1039,7 @@ export function Reader({ paper, settings, initialPage, onBack, onSettings }: {
           onClick={() => onSettings({ ...settings, penOnly: !settings.penOnly })}
         >🖊</button>
       </div>
+      )}
 
       <div ref={vpRef} className={`viewport tool-${tool}${settings.pdfDark ? ' pdf-dark' : ''}`}>
         {error && <div className="center-msg">{error}</div>}

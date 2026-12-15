@@ -7,8 +7,8 @@ android {
         applicationId "com.papernote.reader"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 7
-        versionName "1.0.4"
+        versionCode 8
+        versionName "1.0.5"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -17,6 +17,7 @@ android {
         }
     }
     sourceSets {
+        main.res.srcDirs += "$buildDir/generated/appIcon"
         androidTest.assets.srcDirs += '../../test' // sample.pdf
     }
     buildTypes {
@@ -26,6 +27,35 @@ android {
         }
     }
 }
+
+// The launcher icon is always the Windows icon (electron/icon.png).
+def iconFile = file('../../electron/icon.png')
+def iconDir = file("$buildDir/generated/appIcon")
+tasks.register('generateAppIcon') {
+    inputs.file iconFile
+    outputs.dir iconDir
+    doLast {
+        delete iconDir
+        // Android 8+ crops a 108dp canvas to its middle 72dp: inset the icon to exactly fill that, and extend its own background color.
+        def img = javax.imageio.ImageIO.read(iconFile)
+        def bg = String.format('#%06X', img.getRGB(img.width.intdiv(2), img.height.intdiv(50)) & 0xFFFFFF)
+        def write = { path, text -> def f = new File(iconDir, path); f.parentFile.mkdirs(); f.setText(text, 'UTF-8') }
+        copy { from iconFile; into "$iconDir/drawable-nodpi"; rename { 'app_icon.png' } }
+        ['ic_launcher', 'ic_launcher_round'].each { name ->
+            copy { from iconFile; into "$iconDir/mipmap-xxxhdpi"; rename { "${name}.png" } } // Android 7
+            write("mipmap-anydpi-v26/${name}.xml", """<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background"/>
+    <foreground><inset android:drawable="@drawable/app_icon" android:inset="16.6667%"/></foreground>
+</adaptive-icon>
+""")
+        }
+        write('values/ic_launcher_background.xml', """<?xml version="1.0" encoding="utf-8"?>
+<resources><color name="ic_launcher_background">${bg}</color></resources>
+""")
+    }
+}
+preBuild.dependsOn 'generateAppIcon'
 
 repositories {
     flatDir{

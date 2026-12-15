@@ -110,6 +110,9 @@ export interface Settings {
   penOnly: boolean;
   /** Reader shows PDF pages inverted (dark), like Zotero's dark mode */
   pdfDark?: boolean;
+  /** Reader bars folded away with their arrow buttons */
+  hideTopbar?: boolean;
+  hideRail?: boolean;
   /** user-saved palette colors */
   customColors?: string[];
   /** user-saved pen widths */
