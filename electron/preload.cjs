@@ -3,5 +3,5 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('papernote', {
   /** GET a Zotero API URL from the main process (no CORS), following redirects to file storage. */
-  fetchBinary: (url) => ipcRenderer.invoke('fetch-binary', url),
+  fetchBinary: (url, apiKey) => ipcRenderer.invoke('fetch-binary', url, apiKey),
 });

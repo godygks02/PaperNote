@@ -45,6 +45,28 @@ function createWindow() {
   win.webContents.setVisualZoomLevelLimits(1, 1);
 }
 
+/**
+ * GET a Zotero file URL, stopping at the redirect to S3 so the API key header is not forwarded there.
+ * Resolves with `location` for a redirect, otherwise with the response itself.
+ */
+function zoteroFile(url, apiKey) {
+  return new Promise((resolve, reject) => {
+    const req = net.request({ url, redirect: 'manual', headers: { 'Zotero-API-Key': apiKey } });
+    req.on('redirect', (status, _method, location) => resolve({ status, location })); // not followed, so Electron cancels it
+    req.on('response', (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => {
+        const ok = res.statusCode >= 200 && res.statusCode < 300;
+        resolve({ status: res.statusCode, data: ok ? new Uint8Array(Buffer.concat(chunks)) : null });
+      });
+      res.on('error', reject);
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
 app.on('second-instance', () => {
   if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
 });
@@ -58,9 +80,11 @@ app.whenReady().then(() => {
     return net.fetch(pathToFileURL(file).toString());
   });
   // Zotero file downloads redirect to S3, which sends no CORS headers; fetch them here instead.
-  ipcMain.handle('fetch-binary', async (_e, url) => {
+  ipcMain.handle('fetch-binary', async (_e, url, apiKey) => {
     if (typeof url !== 'string' || !url.startsWith('https://api.zotero.org/')) throw new Error('blocked url');
-    const r = await net.fetch(url);
+    const z = await zoteroFile(url, String(apiKey ?? ''));
+    if (!z.location) return { status: z.status, data: z.data };
+    const r = await net.fetch(z.location);
     return { status: r.status, data: r.ok ? new Uint8Array(await r.arrayBuffer()) : null };
   });
   createWindow();

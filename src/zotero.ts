@@ -2,27 +2,35 @@ import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import type { Settings } from './types';
 
 declare global {
-  interface Window { papernote?: { fetchBinary(url: string): Promise<{ status: number; data: Uint8Array | null }> } }
+  interface Window { papernote?: { fetchBinary(url: string, apiKey: string): Promise<{ status: number; data: Uint8Array | null }> } }
 }
 
 /**
  * GET binary data without the browser's CORS rules. Zotero's /file endpoint redirects to
  * S3 storage that sends no CORS headers, so a plain fetch() from the page is blocked.
+ *
+ * The key must go in the Zotero-API-Key header: /file answers 400 when it is in the URL.
+ * The native paths follow the redirect by hand so the key is not forwarded to S3.
  */
-async function fetchBinary(url: string): Promise<{ status: number; data: ArrayBuffer | null }> {
+async function fetchBinary(url: string, apiKey: string): Promise<{ status: number; data: ArrayBuffer | null }> {
   if (window.papernote) { // Windows (Electron)
-    const r = await window.papernote.fetchBinary(url);
+    const r = await window.papernote.fetchBinary(url, apiKey);
     return { status: r.status, data: r.data ? r.data.slice().buffer : null };
   }
   if (Capacitor.isNativePlatform()) { // Android
-    const r = await CapacitorHttp.get({ url, responseType: 'arraybuffer' });
+    let r = await CapacitorHttp.get({ url, headers: { 'Zotero-API-Key': apiKey }, responseType: 'arraybuffer', disableRedirects: true });
+    if (r.status >= 300 && r.status < 400) {
+      const location = Object.entries(r.headers).find(([k]) => k.toLowerCase() === 'location')?.[1];
+      if (!location) return { status: r.status, data: null };
+      r = await CapacitorHttp.get({ url: location, responseType: 'arraybuffer' });
+    }
     if (r.status < 200 || r.status >= 300) return { status: r.status, data: null };
     const bin = atob(r.data as string);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return { status: r.status, data: bytes.buffer };
   }
-  const r = await fetch(url); // plain browser (dev server): blocked by CORS for S3-stored files
+  const r = await fetch(url, { headers: { 'Zotero-API-Key': apiKey } }); // plain browser (dev server): blocked by CORS for S3-stored files
   return { status: r.status, data: r.ok ? await r.arrayBuffer() : null };
 }
 
@@ -44,7 +52,7 @@ export interface ZKeyInfo { userID: number; username: string; libraryAccess: boo
 export type ZLib = string;
 export const userLib = (s: Settings): ZLib => `users/${s.zoteroUserId}`;
 
-// key/v as query params keep this a "simple" CORS request (no preflight, survives the S3 redirect for files)
+// key/v as query params keep this a "simple" CORS request (no preflight). Not allowed for /file: see fetchBinary.
 async function zfetch(s: Settings, url: string) {
   const sep = url.includes('?') ? '&' : '?';
   return fetch(`${BASE}/${url}${sep}key=${encodeURIComponent(s.zoteroApiKey)}&v=3`);
@@ -132,7 +140,7 @@ export async function downloadPdf(s: Settings, lib: ZLib, itemKey: string): Prom
   if (pdf.data.linkMode === 'linked_file') throw new Error('PDF가 "링크된 파일"이라 Zotero 서버에 없어요 (Zotero 저장소에 동기화된 파일만 가능).');
   let f: { status: number; data: ArrayBuffer | null };
   try {
-    f = await fetchBinary(`${BASE}/${lib}/items/${pdf.key}/file?key=${encodeURIComponent(s.zoteroApiKey)}&v=3`);
+    f = await fetchBinary(`${BASE}/${lib}/items/${pdf.key}/file?v=3`, s.zoteroApiKey);
   } catch {
     throw new Error('PDF를 내려받지 못했어요. 브라우저 개발 모드에서는 보안 정책 때문에 안 되고, Windows 앱이나 태블릿 앱에서는 돼요.');
   }
